@@ -83,6 +83,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .evps{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.evps.col{flex-direction:column;align-items:flex-end;margin-top:0}.evatd .small{text-align:right;max-width:92px;margin-left:auto;font-size:11px}.sercnt{font:600 12px var(--mono);white-space:nowrap}.sercnt.ok{color:var(--green)}.sercnt.low{color:var(--amber)}.tbl.wrap.daytbl td.rl,.tbl.wrap.daytbl td.sc{white-space:nowrap}.daytbl th,.daytbl td{padding:6px 4px}.daytbl .evp{padding:1px 6px}.evp{font:600 11px var(--mono);padding:2px 7px;border-radius:999px;border:1px solid var(--c);color:var(--c);white-space:nowrap}
 .evarow{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:8px}.evab{background:none;border:2px solid var(--c);color:var(--fg);border-radius:10px;padding:8px 0;font:700 16px var(--mono);cursor:pointer}.evab[aria-pressed="true"]{background:var(--c);color:#140f0c}
 .ipfres{display:grid;gap:6px;margin-top:10px}.ipfres .chip{padding:3px 9px;font-size:12px}
+.fold{margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}.fold>summary{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px}.fold>summary::after{content:'+';color:var(--gold);font:700 18px var(--mono)}.fold[open]>summary::after{content:'−'}.fold .paybox{border:0;padding:0;margin-top:8px}
 .paybox{margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:12px}.payrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}.payrow .f{margin:0;min-width:0}.payrow .t{width:100%;min-width:0;box-sizing:border-box}
 .seg{display:grid;grid-template-columns:1fr 1fr;margin-top:8px;border:1px solid var(--line);border-radius:10px;overflow:hidden}.seg button{background:none;border:0;color:var(--fg);padding:9px 6px;font:600 13px var(--body);cursor:pointer}.seg button+button{border-left:1px solid var(--line)}.seg button[aria-pressed="true"]{background:var(--green);color:#0d1a12}.seg button.bad[aria-pressed="true"]{background:var(--red);color:#fff}
 .paycount{display:flex;justify-content:space-between;align-items:center}.paycount .num{font-size:15px}.paycount .num b{font-size:26px;color:var(--gold)}
@@ -572,14 +573,21 @@ function payCard(a){ const i=payInfo(a), id=a.id;
     :i.over?`<span style="color:var(--red-fg)"><b>Vencido</b> desde el ${fdLong(i.due)} (hace ${diasTxt(-i.days)}) · no ha pagado</span>`
     :i.days===0?`<span style="color:var(--amber)">Paga <b>hoy</b> (${fdLong(i.due)})</span>`
     :`Próximo pago: <b>${fdLong(i.due)}</b> · faltan <b>${diasTxt(i.days)}</b>`;
-  return `<div class="paybox"><div class="row"><span class="small gold">Pago mensual</span>${payStatusHtml(a)}</div>
-    <div class="small" style="margin-top:4px">${linea}</div>
+  return `<div class="paybox"><div class="small">${linea}</div>
     ${i.block?`<div class="small" style="margin-top:4px;color:var(--red-fg)">${esc((a.name||'').split(' ')[0])} no puede ver su rutina hasta que lo desbloquees.</div>`:''}
     <div class="payrow"><label class="f">Día de pago<select class="t" data-payday="${id}"><option value="">Por confirmar</option>${Array.from({length:31},(_,k)=>`<option value="${k+1}" ${i.day===k+1?'selected':''}>Día ${k+1} de cada mes</option>`).join('')}</select></label>
     ${i.day?`<label class="f">Próximo pago<input class="t" type="date" data-paydue="${id}" value="${ymd(i.due)}"></label>`:''}</div>
     <div class="seg" role="group" aria-label="Estado de pago"><button data-paystate="${id}|ok" aria-pressed="${!i.block&&!i.over}">${i.over&&!i.block?'Marcar pagado':'✓ Al día'}</button><button class="bad" data-paystate="${id}|block" aria-pressed="${i.block}">Vencido · bloquear</button></div>
     ${i.day&&!i.over&&!i.block?`<button class="chip" style="margin-top:6px" data-paynext="${id}">Pagó por adelantado → próximo ${fdate(payNext(i.due,i.day))}</button>`:''}
   </div>` }
+// lista desplegable que recuerda si estaba abierta (la pantalla se redibuja cada 20 s)
+const fold=(k,head,body)=>`<details class="fold" data-fold="${k}"${(S.folds||{})[k]?' open':''}><summary><span>${head}</span></summary>${body}</details>`;
+function payShort(a){ const i=payInfo(a);
+  if(i.block) return '<b style="color:var(--red-fg)">bloqueado</b>';
+  if(!i.day) return '<span class="muted">por confirmar</span>';
+  if(i.over) return `<b style="color:var(--red-fg)">vencido hace ${diasTxt(-i.days)}</b>`;
+  if(i.days===0) return '<b style="color:var(--amber)">al día · paga hoy</b>';
+  return `<b style="color:var(--green)">al día</b> · ${i.days===1?'queda':'quedan'} ${diasTxt(i.days)}` }
 function payAlertHtml(){ const v=payOverdue(); if(!v.length) return '';
   return `<div class="card" style="border-color:var(--red)"><b style="color:var(--red-fg)">${v.length===1?'1 alumno no ha pagado':`${v.length} alumnos no han pagado`}</b>
     ${v.map(([k,a])=>{const i=payInfo(a); return `<div class="small" style="margin-top:4px">· <b>${esc(a.name)}</b>: venció el ${fdLong(i.due)} (hace ${diasTxt(-i.days)})</div>`}).join('')}
@@ -1379,14 +1387,14 @@ function vAlumnos(){const list=Object.entries(DATA.athletes).map(([id,a])=>({id,
     return `<div class="card"><div class="ath"><div class="av">${esc((a.name||'?')[0])}</div><div style="min-width:0">
       <div class="row"><b>${esc(a.name)}</b>${a.coach?'<span class="pill gold">Tú</span>':un?`<span class="pill red">${un} sin revisar</span>`:''}${a.coach?'':payStatusHtml(a)}</div>
       ${a.coach?'':`<div style="margin:2px 0">${seenHtml(a.id)}</div>`}
-      ${a.coach?'':payCard(a)}
       ${P?`<div class="small muted">Semana ${cw} · ${done}/${w.days.length} sesiones${a.file?` · ${esc(a.file)}`:''}${a.eva&&a.eva.on?' · <span class="gold">EVA activa</span>':''}</div>
       <label class="f" style="margin-top:8px">Mesociclo<select class="t" data-meso="${a.id}">${avail.map(m=>`<option value="${m[0]}" ${m[0]===mk?'selected':''}>${m[1]}</option>`).join('')}</select></label>
       <div class="bar" style="margin-top:6px"><b style="width:${100*done/w.days.length}%"></b></div>
       <div class="btns" style="margin-top:10px"><button class="btn ghost sm" data-open="${a.id}">Ver rutina</button><button class="btn ${a.coach?'goldb':'ghost'} sm" data-train="${a.id}">${a.coach?'Entrenar':'Vista alumno'}</button></div>`
       :`<div class="small muted">${a.file?`La planilla “${esc(a.file)}” no tiene hojas de mesociclo (Hipertrofia, Fuerza base, Volumen, Peaking o Tapering).`:'Todavía no tiene planilla.'}</div>
       <div class="btns" style="margin-top:10px"><button class="btn ghost sm" data-open="${a.id}">Cargar planilla</button></div>`}
-      ${a.coach?'':`<div class="small gold" style="margin-top:10px">Link de ${esc(a.name.split(' ')[0])}</div><div class="link" style="margin-top:4px">${esc(linkFor(a.id))}</div><button class="chip" style="margin-top:6px" data-copy="${a.id}">Copiar link</button> <button class="chip" style="margin-top:6px" data-delask="${a.id}">Eliminar alumno</button>`}
+      ${a.coach?'':`${fold('pay-'+a.id,`<span class="gold">Pago</span> · ${payShort(a)}`,payCard(a))}
+      ${fold('link-'+a.id,`<span class="gold">Link</span> de ${esc(a.name.split(' ')[0])}`,`<div class="link" style="margin-top:8px">${esc(linkFor(a.id))}</div><button class="chip" style="margin-top:6px" data-copy="${a.id}">Copiar link</button> <button class="chip" style="margin-top:6px" data-delask="${a.id}">Eliminar alumno</button>`)}`}
       ${S.delAsk===a.id?delPanel(a.id):''}
     </div></div></div>`}).join('')}
   ${S.adding?`<div class="card"><div class="eyebrow" style="margin-bottom:8px">Nuevo alumno</div><label class="f">Nombre<input class="t" id="new-name" placeholder="Nombre y apellido"></label>
@@ -2085,6 +2093,7 @@ document.addEventListener('input',e=>{const t=e.target;
   if(t.id==='t-rpe'||t.id==='cur-rpe'||t.id==='edit-rpe'||t.id==='coach-rpe'){ const raw=t.value.replace(',','.').trim(), v=parseFloat(raw); t.style.borderColor=raw===''||(v>=1&&v<=10)?'':'var(--red)'; return }
   if((t.id==='in-reps'||t.id==='in-kg')&&$('#bilbo-1rm')) $('#bilbo-1rm').innerHTML=bilboTxt($('#in-kg').value,$('#in-reps').value) });
 document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.id==='t-rpe'){ e.preventDefault(); tRpeOk() } if(e.key==='Enter'&&e.target.id==='coach-rpe'){ e.preventDefault(); const b=document.querySelector('[data-act="cset-ok"]'); b&&b.click() } if(e.key==='Enter'&&e.target.id==='cur-rpe'){ e.preventDefault(); const b=document.querySelector('[data-act="currpe-ok"]'); b&&b.click() } if(e.key==='Enter'&&e.target.id==='edit-rpe'){ e.preventDefault(); const b=document.querySelector('[data-act="editset-ok"]'); b&&b.click() } });
+document.addEventListener('toggle',e=>{ const d=e.target; if(d&&d.dataset&&d.dataset.fold){ S.folds=S.folds||{}; S.folds[d.dataset.fold]=d.open } },true);
 document.addEventListener('change',e=>{const t=e.target;
   if(t.id==='t-eva'&&t.value!==''){ const T=S.timer; if(T&&T.set){ const L=ensureLog(), st=(L.sets[T.set.ex]||[])[T.set.i]; if(st){ st.eva=+t.value; L.trainedAt=Date.now(); saveLog(); evaRefresh(); render() } } return } if(t.dataset&&t.dataset.meso) setMeso(t.dataset.meso,t.value); if(t.dataset&&t.dataset.payday){ const v=+t.value||null; setPay(t.dataset.payday,p=>{ p.day=v; p.due=v?ymd(payFrom(today0(),v)):null }); return render() }
   if(t.dataset&&t.dataset.paydue&&ymdDate(t.value)){ setPay(t.dataset.paydue,p=>{ p.due=t.value }); return render() } if(t.id==='aprox-kg') render()});
