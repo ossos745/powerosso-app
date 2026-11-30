@@ -69,6 +69,8 @@ language plpgsql stable security definer set search_path = public as $$
 declare me athletes := pw_me(p_token);
 begin
   if not me.coach and p_name is distinct from me.data->>'file' then raise exception 'sin permiso' using errcode = '42501'; end if;
+  -- alumno bloqueado por pago (athletes.data.pay.block): no descarga su planilla
+  if not me.coach and coalesce((me.data->'pay'->>'block')::boolean, false) then raise exception 'acceso en pausa' using errcode = '42501'; end if;
   return (select b64 from files where name = p_name);
 end $$;
 
