@@ -10,7 +10,8 @@ self.addEventListener('activate', e => e.waitUntil(
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
   if (r.method !== 'GET' || u.origin !== location.origin) return;
-  e.respondWith(fetch(r).then(res => {
+  // 'no-cache': siempre pregunta a GitHub si hay versión nueva (si no, el navegador usa hasta 10 min una copia vieja)
+  e.respondWith(fetch(r, { cache: 'no-cache' }).then(res => {
     if (res.ok) { const cp = res.clone(); caches.open(CACHE).then(c => c.put(u.origin + u.pathname, cp)); }
     return res;
   }).catch(() => caches.match(u.origin + u.pathname).then(m => m || caches.match('./'))));
