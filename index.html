@@ -1744,14 +1744,18 @@ function summary(){ const out={}; for(const [aid,a] of Object.entries(DATA.athle
       return {semana:w.n,sesiones:`${done}/${w.days.length}`,tonelaje:Math.round(t.ton),carga:Math.round(t.carga),series:t.series,seriesEfectivas:t.eff,rpeMedio:t._n?+(t._r/t._n).toFixed(2):null} }) }
   return out }
 async function exportBackup(){ let b;
-  try{ if(Store.kind==='supa') b=await rpc('pw_export',{p_token:Store.token}); else b={app:'powerosso',version:1,exportedAt:new Date().toISOString(),athletes:DATA.athletes,files:{},logs:DATA.logs,notes:DATA.notes} }
+  // pw_export trae las planillas sin b64 (juntas pasaban el límite de 3 s del servidor): se piden una por una
+  try{ if(Store.kind==='supa'){ flash('Preparando respaldo…'); b=await rpc('pw_export',{p_token:Store.token});
+      for(const [name,f] of Object.entries(b.files||{})){ try{ const b64=await rpc('pw_file',{p_token:Store.token,p_name:name}); if(b64) b.files[name]={...f,b64} }catch(e){} } } else b={app:'powerosso',version:1,exportedAt:new Date().toISOString(),athletes:DATA.athletes,files:{},logs:DATA.logs,notes:DATA.notes} }
   catch(e){ return flash('No se pudo exportar. Revisa tu conexión.',true) }
   b.resumen=summary(); const blob=new Blob([JSON.stringify(b,null,1)],{type:'application/json'}), u=URL.createObjectURL(blob), l=document.createElement('a');
   l.href=u; l.download=`powerosso-respaldo-${new Date().toISOString().slice(0,10)}.json`; document.body.appendChild(l); l.click(); setTimeout(()=>{URL.revokeObjectURL(u);l.remove()},1000); flash('Respaldo descargado.') }
 function importBackup(file){ if(!file) return; const rd=new FileReader(); rd.onload=async()=>{ let b; try{ b=JSON.parse(rd.result) }catch(e){ return flash('Ese archivo no es un respaldo de Powerosso.',true) }
     if(!b||b.app!=='powerosso'||!b.athletes) return flash('Ese archivo no es un respaldo de Powerosso.',true);
     const n=Object.keys(b.athletes).length; if(!confirm(`Restaurar ${n} alumnos, ${Object.keys(b.logs||{}).length} sesiones y ${Object.keys(b.notes||{}).length} observaciones? Lo que ya existe con el mismo nombre se reemplaza.`)) return;
-    try{ if(Store.kind==='supa'){ flash('Restaurando…'); await rpc('pw_import',{p_token:Store.token,p_bundle:{athletes:b.athletes,files:b.files||{},logs:b.logs||{},notes:b.notes||{}}}); await Store.pull(true) }
+    try{ if(Store.kind==='supa'){ flash('Restaurando…'); await rpc('pw_import',{p_token:Store.token,p_bundle:{athletes:b.athletes,files:{},logs:b.logs||{},notes:b.notes||{}}});
+        for(const [name,f] of Object.entries(b.files||{})) if(f&&f.b64) await rpc('pw_import',{p_token:Store.token,p_bundle:{files:{[name]:f}}});   // planillas de a una (límite de 3 s)
+        await Store.pull(true) }
       else for(const c of ['athletes','logs','notes']) for(const [k,v] of Object.entries(b[c]||{})){ const x={...v}; if(c==='athletes') delete x.token; await Store.put(c,k,x) }
       flash(`Respaldo restaurado: ${n} alumnos.`) }catch(e){ flash('No se pudo restaurar el respaldo.',true) } };
   rd.readAsText(file) }

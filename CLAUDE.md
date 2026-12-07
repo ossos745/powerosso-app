@@ -95,7 +95,9 @@ Tablas (todas con RLS y cerradas a `anon`; la app entra solo por funciones `secu
 | `pw_config` | claves de los avisos push (no visible desde la app) |
 | `push_subs` | suscripciones push del coach |
 
-Funciones: `pw_me`, `pw_load(token, since)`, `pw_file`, `pw_put(token, coll, id, data)`, `pw_del` (solo coach), `pw_norm`, `pw_upload` (la usa el .bat), `pw_export`, `pw_import`, `pw_push_sub`. Trigger `notes_push` (con `pg_net`) llama a la Edge Function `pw-push` cuando un alumno deja una observación.
+Funciones: `pw_me`, `pw_load(token, since)`, `pw_file`, `pw_put(token, coll, id, data)`, `pw_del` (solo coach), `pw_norm`, `pw_upload` (la usa el .bat), `pw_export`, `pw_import`, `pw_push_sub`.
+
+**Límite de 3 s:** el rol `anon` tiene `statement_timeout = 3s`. Nada que junte todas las planillas (`files.b64`, ~16 MB) en una sola llamada: `pw_export` devuelve `files` solo con `mtime` (la app pide cada planilla con `pw_file` al exportar y las restaura de a una con `pw_import`). El respaldo del .bat no trae las planillas porque los Excel ya están en la carpeta. Antes (hasta 2026-12-07) `pw_export` daba error 500 por esto. Trigger `notes_push` (con `pg_net`) llama a la Edge Function `pw-push` cuando un alumno deja una observación.
 
 Reglas de permisos importantes:
 - Un alumno solo puede escribir `logs` y `notes` cuyo `data.aid` sea el suyo **y** cuyo id empiece con `<su aid>~`.
@@ -204,6 +206,8 @@ En la carpeta compartida del proyecto de claude.ai (`/mnt/project-files/`), no e
 Si Benjamín necesita alguno de estos en local, pídeselo; no los subas al repo.
 
 ## Pendiente de Benjamín
+
+- Correr `/mnt/project-files/powerosso-app/supabase-respaldo.sql` (arregla el error 500 "No se pudo guardar el respaldo" del .bat).
 
 - Correr `/mnt/project-files/powerosso-app/supabase-pagos.sql` (pone a Lucas Vergara con pago el día 1 y hace que `pw_file` niegue la planilla a un alumno bloqueado).
 

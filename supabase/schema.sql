@@ -153,7 +153,9 @@ begin
   if not me.coach then raise exception 'sin permiso' using errcode = '42501'; end if;
   return jsonb_build_object('app', 'powerosso', 'version', 1, 'exportedAt', now(),
     'athletes', coalesce((select jsonb_object_agg(id, data || jsonb_build_object('coach', coach, 'token', token)) from athletes), '{}'),
-    'files', coalesce((select jsonb_object_agg(name, jsonb_build_object('mtime', mtime, 'b64', b64)) from files), '{}'),
+    -- sin b64: las planillas pesan ~16 MB y armar todo en un jsonb pasaba el limite de 3 s de anon (error 500).
+    -- La app las agrega una por una con pw_file; el .bat no las necesita (los Excel ya estan en la carpeta).
+    'files', coalesce((select jsonb_object_agg(name, jsonb_build_object('mtime', mtime)) from files), '{}'),
     'logs', coalesce((select jsonb_object_agg(id, data) from logs), '{}'),
     'notes', coalesce((select jsonb_object_agg(id, data) from notes), '{}'));
 end $$;
@@ -172,6 +174,7 @@ begin
     n := n + 1;
   end loop;
   for k, v in select * from jsonb_each(coalesce(p_bundle->'files', '{}')) loop
+    continue when coalesce(v->>'b64', '') = '';   -- respaldo sin planillas: no borrar las que hay
     insert into files(name, mtime, b64) values (k, (v->>'mtime')::timestamptz, v->>'b64')
       on conflict (name) do update set mtime = excluded.mtime, b64 = excluded.b64, updated_at = now();
   end loop;
