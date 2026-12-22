@@ -72,7 +72,9 @@ La app decide al arrancar (`Store.init`) dónde guarda:
 
 En modo `supa`, `Store.pull()` corre al inicio, cada 20 s y al volver a la pestaña. Trae solo lo cambiado desde `since` (cada 15 tiradas trae todo). `Store.put()` actualiza `DATA` al tiro y encola la escritura por clave para no pisarse.
 
-**Sin señal (gimnasio):** cada `Store.put()` queda primero en `localStorage` `powerosso.outbox` y se borra solo cuando el servidor confirma (`send`, `flush`). Se reintenta al volver la conexión (`online`), cada 20 s y al abrir; mientras tanto `pull` no la pisa (la clave sigue en `pending` y el outbox se superpone a lo que llega). Solo se descarta con 400/401/403/404/422. Cada pull con cambios guarda una copia (`powerosso.snap`: DATA + planillas ya leídas) para abrir la app sin señal (`fromSnap`). La lista de días avisa "N registros sin subir". Antes de esto (hasta 2026-11-08) un `pw_put` fallido se perdía y el siguiente pull borraba lo anotado.
+**Planillas en el teléfono:** cada planilla se baja y se lee una sola vez por teléfono y queda en IndexedDB `powerosso.planes` (`PlanCache`, clave = nombre, con `mtime`). Al abrir solo se espera la planilla propia la primera vez; las demás se leen con la app abierta (`readFiles`/`readOne`, aviso "Leyendo la planilla…"). Una planilla que falla no se reintenta hasta volver a abrir (`failed`). Antes (hasta 2026-12-22) se leían todas (~16 MB) en cada apertura y el Android del coach se quedaba en "Cargando…".
+
+**Sin señal (gimnasio):** cada `Store.put()` queda primero en `localStorage` `powerosso.outbox` y se borra solo cuando el servidor confirma (`send`, `flush`). Se reintenta al volver la conexión (`online`), cada 20 s y al abrir; mientras tanto `pull` no la pisa (la clave sigue en `pending` y el outbox se superpone a lo que llega). Solo se descarta con 400/401/403/404/422. Cada pull con cambios guarda una copia (`powerosso.snap`: DATA, sin planillas) para abrir la app sin señal (`fromSnap`). La lista de días avisa "N registros sin subir". Antes de esto (hasta 2026-11-08) un `pw_put` fallido se perdía y el siguiente pull borraba lo anotado.
 
 ### Acceso por link (`?k=<token>`)
 
