@@ -243,11 +243,19 @@ const savedToken={get(){try{return localStorage.getItem('powerosso.k')||''}catch
   clear(){try{localStorage.removeItem('powerosso.k');localStorage.removeItem('powerosso.kc')}catch(e){}}};
 async function rpc(fn,args){ const r=await fetch(`${SB.url.replace(/\/$/,'')}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:SB.anonKey,Authorization:'Bearer '+SB.anonKey,'Content-Type':'application/json'},body:JSON.stringify(args)});
   const t=await r.text(); let j=null; try{j=t?JSON.parse(t):null}catch(e){} if(!r.ok){const e=new Error((j&&j.message)||t||r.statusText); e.status=r.status; throw e} return j }
+// planillas ya leídas, guardadas en el teléfono (IndexedDB 'powerosso.planes'): {<nombre>: {mtime, plans, skipped, sheets}}
+const PlanCache={db:null,
+  open(){ return this.db||(this.db=new Promise((ok,ko)=>{ const r=indexedDB.open('powerosso.planes',1); r.onupgradeneeded=()=>r.result.createObjectStore('p'); r.onsuccess=()=>ok(r.result); r.onerror=()=>ko(r.error) })) },
+  async all(){ try{ const db=await this.open(); return await new Promise(ok=>{ const o={}, c=db.transaction('p').objectStore('p').openCursor();
+      c.onsuccess=()=>{ const x=c.result; if(x){ o[x.key]=x.value; x.continue() } else ok(o) }; c.onerror=()=>ok(o) }) }catch(e){ return {} } },
+  async put(name,v){ try{ const db=await this.open(); db.transaction('p','readwrite').objectStore('p').put(v,name) }catch(e){} }};
+// solo lo que usa la app (valores crudos), para gastar menos memoria en el teléfono
+const readWb=b64=>XLSX.read(b64,{type:'base64',cellText:false,cellHTML:false,cellFormula:false,cellStyles:false,cellNF:false,bookVBA:false});
 const Store={kind:'local',db:null,q:{},subs:[],token:'',since:null,pulls:0,pending:new Set(),files:{},parsed:{},
-  async init(){ if(SB.url&&SB.anonKey){ this.kind='supa'; this.token=urlToken()||savedToken.get(); this.fromSaved=!urlToken(); this.loadOut(); return }
+  async init(){ if(SB.url&&SB.anonKey){ this.kind='supa'; this.token=urlToken()||savedToken.get(); this.fromSaved=!urlToken(); this.loadOut(); this.parsed=await PlanCache.all(); return }
     let db=null; try{ if(window.claude&&window.claude.use) db=await window.claude.use('db') }catch(e){} if(db){this.kind='db';this.db=db} },
   // Supabase: trae todo lo visible para esta clave (o solo lo cambiado) y lee las planillas nuevas
-  async pull(full){ full=full||!this.since||(++this.pulls%15===0);
+  async pull(full,noFiles){ full=full||!this.since||(++this.pulls%15===0);
     const r=await rpc('pw_load',{p_token:this.token,p_since:full?null:this.since});
     this.since=new Date(Date.parse(r.now)-5000).toISOString(); S.isCoach=!!r.me.coach; S.myAid=r.me.id;
     let changed=full; for(const c of ['athletes','logs','notes']){ const inc=r[c]||{}; if(full){ const keep={}; for(const k of Object.keys(DATA[c])) if(this.pending.has(c+'/'+k)) keep[k]=DATA[c][k]; DATA[c]=Object.assign({},inc,keep) }
@@ -255,16 +263,27 @@ const Store={kind:'local',db:null,q:{},subs:[],token:'',since:null,pulls:0,pendi
     // lo que todavía no se pudo subir manda sobre lo que viene del servidor
     for(const o of Object.values(this.outbox)) if(o.tok===this.token&&DATA[o.coll]){ DATA[o.coll][o.id]=o.body; this.pending.add(o.coll+'/'+o.id) }
     if(full) this.files=Object.assign({},r.files); else Object.assign(this.files,r.files||{});
-    if(await this.readFiles()) changed=true; if(changed) this.snap(); return changed },
+    if(!noFiles&&await this.readFiles()) changed=true; if(changed) this.snap(); return changed },
   // copia de lo último bajado, para poder abrir la app y entrenar sin señal
-  snap(){ try{ localStorage.setItem('powerosso.snap',JSON.stringify({tok:this.token,at:Date.now(),me:{coach:S.isCoach,id:S.myAid},DATA,parsed:this.parsed,files:this.files})) }catch(e){} },
+  snap(){ try{ localStorage.setItem('powerosso.snap',JSON.stringify({tok:this.token,at:Date.now(),me:{coach:S.isCoach,id:S.myAid},DATA,files:this.files})) }catch(e){} },
   fromSnap(){ try{ const o=JSON.parse(localStorage.getItem('powerosso.snap')||'null'); if(!o||o.tok!==this.token) return false;
-      Object.assign(DATA,o.DATA); this.parsed=o.parsed||{}; this.files=o.files||{}; S.isCoach=!!o.me.coach; S.myAid=o.me.id;
+      Object.assign(DATA,o.DATA); this.parsed=Object.assign({},o.parsed||{},this.parsed); this.files=o.files||{}; S.isCoach=!!o.me.coach; S.myAid=o.me.id;
       for(const x of Object.values(this.outbox)) if(x.tok===this.token&&DATA[x.coll]){ DATA[x.coll][x.id]=x.body; this.pending.add(x.coll+'/'+x.id) } return true }catch(e){ return false } },
-  async readFiles(){ let ch=false; const need=[...new Set(Object.values(DATA.athletes).map(a=>a.file).filter(Boolean))];
-    for(const name of need){ const mt=this.files[name]; if(mt===undefined) continue; if(this.parsed[name]&&this.parsed[name].mtime===mt) continue;
-      try{ const b64=await rpc('pw_file',{p_token:this.token,p_name:name}); if(!b64) continue; this.parsed[name]={mtime:mt,...wbPlans(XLSX.read(b64,{type:'base64'}))}; ch=true }catch(e){ console.warn('planilla',name,e) } }
-    return ch },
+  // planillas: cada una se baja y se lee UNA vez por teléfono (queda en IndexedDB por nombre + mtime). Antes (hasta 2026-12-22) se
+  // leían todas (~16 MB) cada vez que se abría la app y el Android del coach se quedaba pegado en "Cargando…".
+  failed:{}, reading:null,
+  needFile(name){ const mt=this.files[name]; if(!name||mt===undefined) return false; const p=this.parsed[name]; return !(p&&p.mtime===mt)&&this.failed[name]!==mt },
+  async readOne(name){ if(!this.needFile(name)) return false; const mt=this.files[name]; let got=false;
+    try{ const b64=await rpc('pw_file',{p_token:this.token,p_name:name}); if(!b64) return false; got=true;
+      await new Promise(r=>setTimeout(r,30)); // deja dibujar la pantalla antes de leer
+      this.parsed[name]={mtime:mt,...wbPlans(readWb(b64))}; PlanCache.put(name,this.parsed[name]); delete this.failed[name]; return true }
+    catch(e){ console.warn('planilla',name,e); if(got||e.status) this.failed[name]=mt; return false } }, // si falla, no reintenta cada 20 s (sí al volver a abrir)
+  readFiles(){ return this.reading||(this.reading=(async()=>{ let ch=false;
+    try{ const need=[...new Set(Object.values(DATA.athletes).map(a=>a.file).filter(Boolean))];
+      const mine=(DATA.athletes[S.myAid]||{}).file; need.sort((a,b)=>(b===mine)-(a===mine)); // primero la planilla propia
+      for(const name of need) if(await this.readOne(name)){ ch=true; if(S.ready) softRender() }
+    }finally{ this.reading=null; if(S.filesLoading){ S.filesLoading=false; if(S.ready) softRender() } }
+    return ch })()) },
   local(){try{return JSON.parse(localStorage.getItem('powerosso.v3'))||{}}catch(e){return {}}},
   saveLocal(o){try{localStorage.setItem('powerosso.v3',JSON.stringify(o))}catch(e){}},
   listen(coll,cb){ if(this.kind==='db'){ return this.db.collection(coll).onSnapshot(s=>{const o={}; s.docs.forEach(d=>o[d.id]=d.data()); cb(o)}, e=>{flash('Se perdió la conexión con los datos. Recarga la página.',true)}) }
@@ -1317,7 +1336,7 @@ function vAlumnos(){const list=Object.entries(DATA.athletes).map(([id,a])=>({id,
       <label class="f" style="margin-top:8px">Mesociclo<select class="t" data-meso="${a.id}">${avail.map(m=>`<option value="${m[0]}" ${m[0]===mk?'selected':''}>${m[1]}</option>`).join('')}</select></label>
       <div class="bar" style="margin-top:6px"><b style="width:${100*done/w.days.length}%"></b></div>
       <div class="btns" style="margin-top:10px"><button class="btn ghost sm" data-open="${a.id}">Ver rutina</button><button class="btn ${a.coach?'goldb':'ghost'} sm" data-train="${a.id}">${a.coach?'Entrenar':'Vista alumno'}</button></div>`
-      :`<div class="small muted">${a.file?`La planilla “${esc(a.file)}” no tiene hojas de mesociclo (Hipertrofia, Fuerza base, Volumen, Peaking o Tapering).`:'Todavía no tiene planilla.'}</div>
+      :`<div class="small muted">${Store.kind==='supa'&&Store.needFile(a.file)?`Leyendo la planilla “${esc(a.file)}”…`:a.file?`La planilla “${esc(a.file)}” no tiene hojas de mesociclo (Hipertrofia, Fuerza base, Volumen, Peaking o Tapering).`:'Todavía no tiene planilla.'}</div>
       <div class="btns" style="margin-top:10px"><button class="btn ghost sm" data-open="${a.id}">Cargar planilla</button></div>`}
       ${a.coach?'':`${fold('pay-'+a.id,`<span class="gold">Pago</span> · ${payShort(a)}`,payCard(a))}
       ${fold('link-'+a.id,`<span class="gold">Link</span> de ${esc(a.name.split(' ')[0])}`,`<div class="link" style="margin-top:8px">${esc(linkFor(a.id))}</div><button class="chip" style="margin-top:6px" data-copy="${a.id}">Copiar link</button> <button class="chip" style="margin-top:6px" data-delask="${a.id}">Eliminar alumno</button>`)}`}
@@ -1625,7 +1644,7 @@ function render(){
   if(S.mode==='athlete'){
     if(!ATH()){S.mode=S.isCoach?'coach':'nolink';return render()}
     if(!S.isCoach&&payInfo(ATH()).block){hdr.hidden=true;nav.hidden=true;stopTimer();ban.innerHTML='';$('#main').innerHTML=vBloqueado(ATH());return}
-    if(!PLAN()){hdr.hidden=true;nav.hidden=true;$('#main').innerHTML=`<div class="splash"><img src="${LOGO}" alt="Team Powerosso"><h2 class="h2">Hola ${esc((ATH().name||'').split(' ')[0])}</h2><div class="muted">Tu coach todavía no carga tu planificación.</div></div>`;return}
+    if(!PLAN()){hdr.hidden=true;nav.hidden=true;$('#main').innerHTML=`<div class="splash"><img src="${LOGO}" alt="Team Powerosso"><h2 class="h2">Hola ${esc((ATH().name||'').split(' ')[0])}</h2><div class="muted">${Store.kind==='supa'&&Store.needFile(ATH().file)?'Leyendo tu planilla…':'Tu coach todavía no carga tu planificación.'}</div></div>`;return}
     if(S.week==null||!wkObj(S.week)) S.week=currentWeek();
     ban.innerHTML=(S.isCoach?`<div class="banner"><span>Estás viendo la app como <b>${esc(ATH().name)}</b>${payInfo(ATH()).block?' · <b style="color:var(--red-fg)">bloqueado: no ve su rutina</b>':''}</span><button class="chip" data-act="to-coach">Volver al panel</button></div>`:'')+installBanner();
     hdr.hidden=false; hdr.innerHTML=athleteHeader();
@@ -1960,9 +1979,12 @@ const installBanner=()=>installEv?`<div class="banner"><span>Instala Powerosso c
   try{ if(Store.kind==='supa'&&'serviceWorker' in navigator&&location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{}) }catch(e){}
   if(Store.kind==='supa'){
     if(!Store.token){ S.mode='nolink'; return render() }
-    try{ await Store.pull(true) }catch(e){ if(!e.status&&Store.fromSnap()){ S.offline=true }
+    try{ await Store.pull(true,true) }catch(e){ if(!e.status&&Store.fromSnap()){ S.offline=true }
       else { S.mode='nolink'; if(e.status){ S.badLink=true; if(Store.fromSaved) savedToken.clear() } else S.netErr=true; return render() } }
     savedToken.set(Store.token,S.isCoach);
+    // si falta la planilla propia y no hay ninguna guardada, se espera a leerla; las demás se leen con la app ya abierta
+    const me=DATA.athletes[S.myAid]||{}; if(Store.needFile(me.file)&&!Store.parsed[me.file]&&!S.offline){ $('#main .eyebrow')&&($('#main .eyebrow').textContent='Leyendo tu planilla (solo la primera vez)…'); await Store.readOne(me.file); }
+    S.filesLoading=!S.offline&&Object.values(DATA.athletes).some(a=>Store.needFile(a.file)); if(S.filesLoading) Store.readFiles().then(ch=>{ if(ch) Store.snap() });
     S.ready=3; if(S.isCoach&&new URLSearchParams(location.search).get('ver')==='obs') S.ctab='notas'; route(); if(S.offline) flash('Sin conexión: estás viendo lo último guardado en este teléfono. Lo que anotes se sube solo cuando vuelva la señal.',true); if(S.isCoach) pushState();
     try{ navigator.serviceWorker&&navigator.serviceWorker.addEventListener('message',e=>{ if(e.data&&e.data.obs&&S.isCoach){ location.hash=''; S.mode='coach'; S.ctab='notas'; Store.pull(false).finally(render) } }) }catch(e){}
     const again=()=>{ if(document.hidden) return; Store.flush(); Store.pull(false).then(ch=>ch&&softRender()).catch(()=>{}) };
