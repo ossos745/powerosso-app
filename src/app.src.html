@@ -178,6 +178,23 @@ textarea{resize:vertical;min-height:64px}
 .tbl th,.tbl td{padding:6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;vertical-align:top}
 .tbl.wkt table{width:max-content;min-width:100%}
 .tbl.wkt td .small{white-space:normal;max-width:130px}
+.wsbar{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.wcell{background:none;border:1px dashed transparent;color:inherit;font:inherit;text-align:inherit;cursor:pointer;padding:2px 4px;margin:-2px -4px;border-radius:8px;min-width:44px;min-height:32px}
+.wcell:hover,.wcell:focus-visible{border-color:var(--gold)}
+.tbl.wkt td.wobs .small{max-width:140px;white-space:normal}
+.wmodal{position:fixed;inset:0;z-index:60;background:color-mix(in srgb,var(--bg) 94%,transparent);display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow-y:auto}
+.wmcard{width:100%;max-width:460px;margin:auto 0;background:var(--surface);box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.wsets{display:grid;grid-template-columns:28px 1fr 1fr 1fr auto;gap:6px;align-items:center}.wsets.ev{grid-template-columns:28px 1fr 1fr 1fr 1fr auto}
+.wsets>span{font:500 10px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:center}
+.wsets>b{font:600 12px var(--mono);color:var(--muted)}
+.wsets input,.wsets select{width:100%;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--fg);font:600 16px var(--mono);padding:8px 2px;text-align:center}
+.wsets select{border:2px solid var(--c);appearance:none;-webkit-appearance:none;text-align-last:center}
+.wsets .chip{padding:6px 9px}
+.wsfull{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;padding:10px 10px calc(16px + env(safe-area-inset-bottom))}
+.wsfull .wstop{position:sticky;top:-10px;z-index:3;background:var(--bg);padding:6px 0;flex-wrap:wrap;gap:6px}.wsfull .wsbar{margin:0}
+.wsweeks{display:flex;gap:6px;overflow-x:auto;margin-bottom:8px}.wsweeks .wk{flex:0 0 auto;min-width:48px}
+.wsfull .card{margin-bottom:10px}
+@media (orientation:portrait){.wsfull.rot{inset:auto;top:0;left:100vw;width:100vh;width:100dvh;height:100vw;transform-origin:0 0;rotate:90deg}}
 .tbl.wkt td:first-child,.tbl.wkt th:first-child{min-width:140px;max-width:170px;position:sticky;left:0;background:var(--surface);z-index:1;box-shadow:1px 0 0 var(--line)}
 .tbl.wrap td{white-space:normal;font-size:12.5px}
 .tbl th:first-child,.tbl td:first-child{text-align:left;white-space:normal}
@@ -202,7 +219,7 @@ textarea{resize:vertical;min-height:64px}
 .splash img{width:min(60vw,240px)}
 details summary{cursor:pointer;list-style:none}
 details summary::-webkit-details-marker{display:none}
-@media (prefers-reduced-motion:no-preference){main>*{animation:in .2s ease both}@keyframes in{from{opacity:.5;transform:translateY(3px)}to{opacity:1;transform:none}}}
+@media (prefers-reduced-motion:no-preference){main>*{animation:in .2s ease both}main>.wmodal{animation:none}@keyframes in{from{opacity:.5;transform:translateY(3px)}to{opacity:1;transform:none}}}
 /* foto: en celular se ajusta con los dedos, sin barras; formato destacado */
 @media (pointer:coarse){.pbars{display:none}}
 html.touch .pbars{display:none}
@@ -393,7 +410,7 @@ function athleteHeader(){const a=ATH(), P=PLAN(), w=wkObj(S.week), pm=weekMetric
 function vDias(){const w=wkObj(S.week), P=PLAN();
   const det=P.details?`<div class="card small"><div class="eyebrow" style="margin-bottom:4px">${esc(P.title||'Detalles del bloque')}</div>${esc(P.details).split(/ · (?![^(]*\))/).map(s=>`<div>${s}</div>`).join('')}</div>`:'';
   const tog=`<div class="chips"><button class="chip" data-wview="0" aria-pressed="${!S.wview}">Entrenar</button><button class="chip" data-wview="1" aria-pressed="${!!S.wview}">Vista semana</button></div>`;
-  if(S.wview) return `${toastHtml()}${payAthleteHtml(ATH())}${tog}${vSemana(w)}`;
+  if(S.wview) return S.wfull?vSemana(w):`${toastHtml()}${payAthleteHtml(ATH())}${tog}${vSemana(w)}`;
   const pr=prefsOf(), sw=(k,l)=>`<button class="chip" data-pref="${k}" aria-pressed="${!!pr[k]}">${pr[k]?'✓ ':''}${l}: ${pr[k]?'activado':'desactivado'}</button>`;
   const un=Store.kind==='supa'?Store.unsent():0;
   return `${toastHtml()}${payAthleteHtml(ATH())}${tog}${un?`<div class="card small" style="border-color:var(--amber)"><b style="color:var(--amber)">${un} registro${un>1?'s':''} sin subir todavía</b><div class="muted">Quedó guardado en este teléfono por falta de señal. Se sube solo cuando vuelva la conexión; no borres los datos del navegador.</div></div>`:''}<h2 class="h2">¿Qué día entrenas hoy?</h2>
@@ -405,18 +422,68 @@ function vDias(){const w=wkObj(S.week), P=PLAN();
   <div class="small muted" style="margin:-4px 0 10px">Mantén presionado un día para reiniciarlo.</div>
   <div class="card"><div class="eyebrow" style="margin-bottom:8px">Antes de entrenar</div><div class="chips">${['warm','aprox','gif','ipf'].map(k=>sw(k,PREF_LBL[k])).join('')}</div></div>${det}`}
 
-// vista general de la semana: todos los días en tablas, como la hoja de Excel
-function vSemana(w){ const P=PLAN();
-  return `<div class="row"><h2 class="h2">Semana ${w.n}${phase(w)?' · '+title(phase(w)):''}</h2><span class="pill ${weekDone(w)===w.days.length?'ok':''}">${weekDone(w)}/${w.days.length} hechos</span></div>
-  ${w.days.map(d=>{ const L=dayLog(w.n,d.n), done=L&&L.done, pm=planMetrics(d);
-    return `<div class="card"><div class="row"><div><div class="eyebrow">${d.weekday?dayName(d)+' · ':''}Día ${d.n}</div><div style="font:700 20px/1.1 var(--display);text-transform:uppercase">${title(d.focus)||dayName(d)}</div></div><span class="pill ${done?'ok':L?'warn':''}">${done?'Hecho':L?'En curso':'Pendiente'}</span></div>
-    <div class="tbl wkt" style="margin-top:8px"><table><thead><tr><th>Ejercicio</th><th>Peso</th><th>Series</th><th>Reps</th><th>RPE</th><th>Desc.</th><th>%RM</th><th>Hecho</th><th>RPE real</th></tr></thead><tbody>
-    ${d.exercises.map((x,i)=>{ const st=(L&&L.sets[i])||[], rr=avgOf(st.filter(s=>hasR(s.rpe)).map(s=>+s.rpe));
-      return `<tr><td>${title(x.name)}</td><td class="num">${x.kg!=null?fmt(x.kg,1):esc(title(x.load||'—'))}</td><td class="num">${x.sets}</td><td class="num">${esc(x.reps||'—')}</td><td class="num">${esc(x.rpe??'—')}</td><td class="num">${fmtRest(x.rest.max)}</td><td class="num">${x.pct?fmt(x.pct*100)+'%':'—'}</td>
-      <td class="num">${st.length?`<b class="${st.length<setsOf(x,L,i)?'under':''}">${st.length}/${setsOf(x,L,i)}</b><div class="small muted">${st.map(s=>`${hasR(s.kg)&&+s.kg?fmt(+s.kg,1)+'×':''}${s.reps}`).join(' · ')}</div>`:'<span class="muted">—</span>'}</td><td class="num">${rr!=null?fmt(rr,1):'—'}</td></tr>`}).join('')}
+// vista general de la semana: todos los días en tablas, como la hoja de Excel. Desde aquí el alumno también puede anotar o corregir
+// lo realizado (kg, reps, RPE y EVA por serie) y dejar observaciones por ejercicio, sin pasar por Entrenar. Es el mismo registro del día
+// (logs), así que lo último que se guarde (aquí o en Entrenar) es lo que ven los dashboards y el coach.
+function vSemana(w){ const fs=!!S.wfull;
+  const bar=`<div class="wsbar"><button class="chip" data-act="wfull" aria-pressed="${fs}">${fs?'✕ Salir de pantalla completa':'⛶ Pantalla completa'}</button><button class="chip" data-act="wrot" aria-pressed="${!!S.wrot}">${S.wrot?'↺ Volver a vertical':'⟳ Ver en horizontal'}</button></div>`;
+  const wks=fs?`<div class="wsweeks">${PLAN().weeks.map(x=>`<button class="wk" data-week="${x.n}" aria-pressed="${x.n===w.n}">S${x.n}</button>`).join('')}</div>`:'';
+  const body=`${fs?`${toastHtml()}<div class="row wstop"><b style="font:700 16px var(--display);text-transform:uppercase">Semana ${w.n}${phase(w)?' · '+title(phase(w)):''}</b>${bar}</div>${wks}`:`<div class="row"><h2 class="h2">Semana ${w.n}${phase(w)?' · '+title(phase(w)):''}</h2><span class="pill ${weekDone(w)===w.days.length?'ok':''}">${weekDone(w)}/${w.days.length} hechos</span></div>${bar}`}
+  ${w.days.map(d=>{ const L=dayLog(w.n,d.n), has=L&&Object.values(L.sets||{}).some(a=>(a||[]).length), done=L&&L.done, pm=planMetrics(d);
+    const withEva=d.exercises.some(x=>evaOn(x))||(L&&Object.values(L.sets||{}).some(a=>(a||[]).some(s=>s&&s.eva!=null)));
+    return `<div class="card"><div class="row"><div><div class="eyebrow">${d.weekday?dayName(d)+' · ':''}Día ${d.n}</div><div style="font:700 20px/1.1 var(--display);text-transform:uppercase">${title(d.focus)||dayName(d)}</div></div><span class="pill ${done?'ok':has?'warn':''}">${done?'Hecho':has?'En curso':'Pendiente'}</span></div>
+    <div class="tbl wkt" style="margin-top:8px"><table><thead><tr><th>Ejercicio</th><th>Peso</th><th>Series</th><th>Reps</th><th>RPE</th><th>Desc.</th><th>%RM</th><th>Real ✎</th><th>RPE real</th>${withEva?'<th>EVA</th>':''}<th>Obs.</th></tr></thead><tbody>
+    ${d.exercises.map((x,i)=>{ const st=(L&&L.sets[i])||[], rr=avgOf(st.filter(s=>hasR(s.rpe)).map(s=>+s.rpe)), nS=setsOf(x,L,i), ns=exNotes(w.n,d.n,i), n0=ns[0], key=`${w.n}|${d.n}|${i}`;
+      const real=st.length?`<b class="${st.length<nS&&!stoppedEx(L,i)?'under':''}">${st.length}/${nS}</b><div class="small muted">${st.map(s=>`${hasR(s.kg)&&+s.kg?fmt(+s.kg,1)+'×':''}${s.reps}${hasR(s.rpe)?' @'+fmt(+s.rpe,1):''}`).join(' · ')}</div>`:'<span class="muted">＋ Anotar</span>';
+      const obs=ns.length?`<span class="pill gold">${ns.length}</span>${ns.some(n=>n.reply&&!n.seen)?' <span class="gold">●</span>':''}<div class="small muted">${esc(((n0.tag||'')+(n0.tag&&n0.text?': ':'')+(n0.text||'')).slice(0,40))}${((n0.tag||'')+(n0.text||'')).length>40?'…':''}</div>`:'<span class="muted">＋</span>';
+      return `<tr><td>${title(x.name)}${nS>x.sets?`<div class="small gold">${bonusTxt(L,i)}</div>`:''}</td><td class="num">${x.kg!=null?fmt(x.kg,1):esc(title(x.load||'—'))}</td><td class="num">${x.sets}</td><td class="num">${esc(x.reps||'—')}</td><td class="num">${esc(x.rpe??'—')}</td><td class="num">${fmtRest(x.rest.max)}</td><td class="num">${x.pct?fmt(x.pct*100)+'%':'—'}</td>
+      <td class="num"><button class="wcell" data-wedit="${key}" aria-label="Anotar lo realizado en ${title(x.name)}">${real}</button></td><td class="num">${rr!=null?fmt(rr,1):'—'}</td>${withEva?`<td class="evatd"><button class="wcell" data-wedit="${key}">${evaCol2(L,i,st,x)}</button></td>`:''}<td class="wobs"><button class="wcell" data-wobs="${key}" aria-label="Observaciones de ${title(x.name)}">${obs}</button></td></tr>`}).join('')}
     </tbody></table></div>
-    <div class="row small muted" style="margin-top:6px"><span>${d.exercises.length} ejercicios · ${pm.series} series · ${fmt(pm.ton)} kg plan</span><button class="chip" data-day="${d.n}">${done?'Ver':'Entrenar'}</button></div></div>`}).join('')}
-  <div class="muted small">Desliza las tablas hacia el lado para ver todas las columnas.</div>`}
+    <div class="row small muted" style="margin-top:6px;flex-wrap:wrap;gap:6px"><span>${d.exercises.length} ejercicios · ${pm.series} series · ${fmt(pm.ton)} kg plan</span><span style="display:flex;gap:6px">${has&&!done?`<button class="chip" data-wdone="${w.n}|${d.n}">✓ Marcar hecho</button>`:''}<button class="chip" data-day="${d.n}">${done?'Ver':'Entrenar'}</button></span></div></div>`}).join('')}
+  <div class="muted small">Toca <b>Real</b> o <b>EVA</b> para anotar o corregir lo que hiciste, y <b>Obs.</b> para ver o dejar observaciones. Desliza las tablas hacia el lado para ver todas las columnas.</div>
+  ${wsModal(w)}`;
+  return fs?`<div class="wsfull${S.wrot==='css'?' rot':''}">${body}</div>`:body }
+// ventana para anotar o corregir las series de un ejercicio desde la Vista semana
+function wsModal(w){ const E=S.wedit, O=S.wobs;
+  if(E){ const d=w.days.find(q=>q.n===E.d), x=d&&d.exercises[E.i]; if(!x||E.w!==w.n) return ''; const ev=evaOn(x), L=dayLog(E.w,E.d);
+    const inp=(j,f,v,m)=>`<input data-wf="${j}|${f}" inputmode="${m}" autocomplete="off" value="${esc(v??'')}" placeholder="—">`;
+    return `<div class="wmodal" data-wclose="1"><div class="card wmcard"><div class="row"><div><div class="eyebrow">S${E.w} · ${dayName(d)} · lo realizado</div><div style="font:700 18px/1.15 var(--display);text-transform:uppercase">${title(x.name)}</div></div><button class="chip" data-act="wedit-cancel" aria-label="Cerrar">✕</button></div>
+    <div class="small muted" style="margin:4px 0 8px">Plan: ${setsOf(x,L,E.i)}×${esc(x.reps||'—')}${x.kg!=null?' · '+fmt(x.kg,1)+' kg':x.load?' · '+esc(title(x.load)):''}${x.rpe!=null?' · RPE '+esc(x.rpe):''}</div>
+    <div class="wsets${ev?' ev':''}"><span></span><span>kg</span><span>reps</span><span>RPE</span>${ev?'<span>EVA</span>':''}<span></span>
+    ${E.rows.map((r,j)=>`<b>S${j+1}</b>${inp(j,'kg',r.kg,'decimal')}${inp(j,'reps',r.reps,'numeric')}${inp(j,'rpe',r.rpe,'decimal')}${ev?`<select data-wf="${j}|eva" style="--c:${r.eva!==''&&r.eva!=null?evaCol(+r.eva):'var(--line)'}"><option value="">—</option>${[0,1,2,3,4,5,6,7,8,9,10].map(v=>`<option value="${v}" ${r.eva!==''&&r.eva!=null&&+r.eva===v?'selected':''}>${v}</option>`).join('')}</select>`:''}<button class="chip" data-wdel="${j}" aria-label="Quitar serie ${j+1}">✕</button>`).join('')}</div>
+    ${E.rows.length?'':'<div class="small muted" style="margin:6px 0">Sin series anotadas.</div>'}
+    <button class="btn ghost sm" style="margin-top:8px" data-act="wedit-add">＋ Agregar serie</button>
+    ${ev?`<div class="small muted" style="margin-top:6px">${EVA_Q}. Es obligatorio en este ejercicio.</div>`:''}
+    <div class="btns" style="margin-top:10px"><button class="btn ghost sm" data-act="wedit-cancel">Cancelar</button><button class="btn goldb sm" data-act="wedit-save">Guardar</button></div></div></div>` }
+  if(O){ const d=w.days.find(q=>q.n===O.d), x=d&&d.exercises[O.i]; if(!x||O.w!==w.n) return ''; const ns=exNotes(O.w,O.d,O.i);
+    return `<div class="wmodal" data-wclose="1"><div class="card wmcard"><div class="row"><div><div class="eyebrow">S${O.w} · ${dayName(d)} · observaciones</div><div style="font:700 18px/1.15 var(--display);text-transform:uppercase">${title(x.name)}</div></div><button class="chip" data-act="wobs-close" aria-label="Cerrar">✕</button></div>
+    ${ns.length?ns.map(n=>noteHtml(n,false)).join(''):'<div class="small muted" style="margin:8px 0">Todavía no hay observaciones en este ejercicio.</div>'}
+    ${O.form?`<div class="chips" style="margin-top:8px">${OBS.map(o=>`<button class="chip" data-wobstag="${o}" aria-pressed="${O.tag===o}">${o}</button>`).join('')}</div>
+      <textarea id="wobs-txt" style="margin-top:8px" placeholder="Cuéntale a tu coach cómo se sintió (opcional)">${esc(O.txt||'')}</textarea>
+      <div class="btns" style="margin-top:8px"><button class="btn ghost sm" data-act="wobs-cancel">Cancelar</button><button class="btn goldb sm" data-act="wobs-save">Guardar observación</button></div>`
+    :`<div class="btns" style="margin-top:10px"><button class="btn ghost sm" data-act="wobs-close">Cerrar</button><button class="btn goldb sm" data-act="wobs-new">Dejar observación</button></div>`}</div></div>` }
+  return '' }
+// guarda lo editado en la ventana: conserva lo que ya tenía cada serie (hora, PR, video IPF) y actualiza kg, reps, RPE y EVA
+function wsSave(){ const E=S.wedit; if(!E) return; const w=wkObj(E.w), d=w&&w.days.find(q=>q.n===E.d), x=d&&d.exercises[E.i]; if(!x) return;
+  const num=v=>parseFloat(String(v??'').replace(',','.')), ev=evaOn(x), out=[], now=Date.now();
+  const id=logId(S.aid,E.w,E.d), old=DATA.logs[id], L=old?JSON.parse(JSON.stringify(old)):{aid:S.aid,meso:mesoOf(ATH()),w:E.w,d:E.d,sets:{},done:false,startedAt:now,trainedAt:now,date:new Date().toISOString().slice(0,10)};
+  const prev=(L.sets||{})[E.i]||[];
+  for(const [j,r] of E.rows.entries()){ const kgS=String(r.kg??'').trim(), kg=num(kgS), reps=parseInt(r.reps), rpS=String(r.rpe??'').replace(',','.').trim(), rp=parseFloat(rpS);
+    if(isNaN(reps)||reps<0) return flash(`Serie ${j+1}: anota las repeticiones.`,true);
+    if(kgS!==''&&(isNaN(kg)||kg<0)) return flash(`Serie ${j+1}: el peso no es un número.`,true);
+    if(rpS!==''&&!(rp>=1&&rp<=10)) return flash(`Serie ${j+1}: el RPE real va del 1 al 10.`,true);
+    if(ev&&(r.eva===''||r.eva==null)) return flash(`Serie ${j+1}: falta el EVA (es obligatorio en este ejercicio).`,true);
+    const b=r.o!=null&&prev[r.o]?{...prev[r.o]}:{t:now}, s={...b,kg:kgS===''?null:kg,reps,rpe:rpS===''?null:rp,rpePlan:b.rpePlan??(x.rpeN||null)};
+    if(r.eva!==''&&r.eva!=null) s.eva=+r.eva; else delete s.eva;
+    if(isBilbo(x)){ s.bilbo=true; s.rm1=rm1(s.kg,reps) }
+    if(isPR(x)&&prHit(x,s.kg,reps)){ if(!(b.pr&&b.pr.kg===s.kg&&b.pr.reps===reps)) s.pr={t:now,file:ATH().file||null,sheet:PLAN().sheet||null,row:x.row||null,kg:s.kg,reps,rm1:Math.round(rm1(s.kg,reps)*10)/10,meso:mesoOf(ATH()),w:E.w,d:E.d,ex:x.name} } else delete s.pr;
+    if(r.o==null||['kg','reps','rpe','eva'].some(k=>(b[k]??null)!==(s[k]??null))) s.editedAt=now;
+    out.push(s) }
+  L.sets=L.sets||{}; if(out.length) L.sets[E.i]=out; else delete L.sets[E.i];
+  if(!old||!L.trainedAt) L.trainedAt=now; L.updatedAt=now;
+  Store.put('logs',id,L); S.wedit=null; S.toast=`${title(x.name)}: ${out.length} ${out.length===1?'serie guardada':'series guardadas'}.`; S.toastErr=false; render() }
+function wsExitFull(){ S.wfull=false; S.wrot=false; try{ screen.orientation&&screen.orientation.unlock&&screen.orientation.unlock() }catch(e){} if(document.fullscreenElement&&document.exitFullscreen) document.exitFullscreen().catch(()=>{}) }
+function wsEnterFull(){ S.wfull=true; const el=document.documentElement; if(!document.fullscreenElement&&el.requestFullscreen) return el.requestFullscreen({navigationUI:'hide'}).catch(()=>{}); return Promise.resolve() }
 function ensureLog(){const id=logId(S.aid,S.week,S.day); if(DATA.logs[id]&&Object.isFrozen(DATA.logs[id])) DATA.logs[id]=JSON.parse(JSON.stringify(DATA.logs[id])); if(!DATA.logs[id]) DATA.logs[id]={aid:S.aid,meso:mesoOf(ATH()),w:S.week,d:S.day,sets:{},done:false,startedAt:Date.now(),date:new Date().toISOString().slice(0,10)}; return DATA.logs[id]}
 function saveLog(){const id=logId(S.aid,S.week,S.day); const L=JSON.parse(JSON.stringify(DATA.logs[id])); L.updatedAt=Date.now(); Store.put('logs',id,L)}
 
@@ -1720,6 +1787,8 @@ function openDayMenu(b){ clearTimeout(lpT); if(S.dayMenu===+b.dataset.day&&S.lpF
 document.addEventListener('pointermove',e=>{ if(lpXY&&Math.hypot(e.clientX-lpXY[0],e.clientY-lpXY[1])>10) clearTimeout(lpT) });
 document.addEventListener('contextmenu',e=>{ const b=e.target.closest('button.day[data-day]'); if(b){ e.preventDefault(); openDayMenu(b) } });
 document.addEventListener('click',e=>{ if(S.lpFired){ S.lpFired=false; if(e.target.closest('button.day[data-day]')){ e.preventDefault(); e.stopPropagation(); return } } },true);
+document.addEventListener('click',e=>{ if(e.target.dataset&&e.target.dataset.wclose){ S.wedit=null; S.wobs=null; render() } });
+document.addEventListener('fullscreenchange',()=>{ if(document.fullscreenElement){ S.fsNative=true; return } if(S.fsNative){ S.fsNative=false; if(S.wfull){ S.wfull=false; S.wrot=false; render() } } });
 document.addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return; const a=b.dataset;
   if(a.setrpe){ const T=S.timer; if(!T||!T.set) return; const L=ensureLog(), st=(L.sets[T.set.ex]||[])[T.set.i]; if(!st) return; const v=+a.setrpe; st.rpe=st.rpe===v?null:v; saveLog();
     document.querySelectorAll('[data-setrpe]').forEach(x=>x.setAttribute('aria-pressed',+x.dataset.setrpe===st.rpe)); return }
@@ -1746,8 +1815,17 @@ document.addEventListener('click',e=>{const b=e.target.closest('button'); if(!b)
   if(a.statmeso){ S.statMeso=a.statmeso; return render() }
   if(a.tslift!==undefined){ S.tsLift=a.tslift; return render() }
   if(a.pieday!==undefined){ S.pieDay=+a.pieday||null; return render() }
-  if(a.week){S.week=+a.week; S.view='dias'; S.toast=''; return render()}
-  if(a.tab){S.tab=a.tab; S.toast=''; if(a.tab==='entrenar'&&S.view==='resumen')S.view='dias';
+  // Vista semana: anotar/corregir lo realizado y observaciones por ejercicio
+  if(a.wedit){ const [w,dn,i]=a.wedit.split('|').map(Number), L=dayLog(w,dn), st=((L&&L.sets)||{})[i]||[], x=wkObj(w).days.find(q=>q.n===dn).exercises[i];
+    S.wobs=null; S.wedit={w,d:dn,i,rows:st.length?st.map((s,j)=>({o:j,kg:hasR(s.kg)?String(s.kg).replace('.',','):'',reps:s.reps??'',rpe:hasR(s.rpe)?String(s.rpe).replace('.',','):'',eva:s.eva??''}))
+      :Array.from({length:setsOf(x,L,i)},()=>({kg:x.kg!=null?String(x.kg).replace('.',','):'',reps:/AMRAP|>=/i.test(x.reps)?'':(parseInt(x.reps)||''),rpe:'',eva:''}))}; return render() }
+  if(a.wdel!==undefined){ if(S.wedit){ S.wedit.rows.splice(+a.wdel,1); render() } return }
+  if(a.wobs){ const [w,dn,i]=a.wobs.split('|').map(Number); S.wedit=null; S.wobs={w,d:dn,i,form:false}; return render() }
+  if(a.wobstag){ if(S.wobs){ S.wobs.tag=S.wobs.tag===a.wobstag?null:a.wobstag; render() } return }
+  if(a.wdone){ const [w,dn]=a.wdone.split('|').map(Number), id=logId(S.aid,w,dn), L0=DATA.logs[id]; if(!L0) return; const L=JSON.parse(JSON.stringify(L0)), now=Date.now();
+    L.done=true; L.finishedAt=L.finishedAt||now; L.updatedAt=now; Store.put('logs',id,L); return flash(`${dayName(wkObj(w).days.find(q=>q.n===dn))} marcado como hecho.`) }
+  if(a.week){S.week=+a.week; S.wedit=null; S.wobs=null; S.view='dias'; S.toast=''; return render()}
+  if(a.tab){ if(S.wfull) wsExitFull(); S.tab=a.tab; S.toast=''; if(a.tab==='entrenar'&&S.view==='resumen')S.view='dias';
     if(a.tab==='notas'){ notesOf(S.aid).filter(n=>n.reply&&!n.seen).forEach(n=>{const {id,...body}=n; Store.put('notes',id,{...body,seen:true})}) } return render()}
   if(a.ctab){S.ctab=a.ctab; S.toast=''; S.replyTo=null; return render()}
   if(a.open){S.aid=a.open; S.ctab='alumno'; S.csub='rutina'; S.week=null; S.toast=''; S.importMsg=null; return render()}
@@ -1759,7 +1837,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button'); if(!b)
   if(a.paynext){ setPay(a.paynext,p=>payRegister(p)); return flash(`Pago registrado. Próximo pago: ${fdLong(payInfo(DATA.athletes[a.paynext]).due)}.`) }
   if(a.setmeso) return setMeso(S.aid,a.setmeso);
   if(a.csub){S.csub=a.csub; S.importMsg=null; return render()}
-  if(a.wview!==undefined){ S.wview=a.wview==='1'; try{localStorage.setItem('powerosso.wview',S.wview?'1':'')}catch(e){} return render() }
+  if(a.wview!==undefined){ S.wview=a.wview==='1'; if(!S.wview&&S.wfull) wsExitFull(); try{localStorage.setItem('powerosso.wview',S.wview?'1':'')}catch(e){} return render() }
   if(a.editset!==undefined){ S.editSet=S.editSet===+a.editset?null:+a.editset; render(); const i=$('#edit-rpe'); i&&i.focus(); return }
   if(a.cset){ S.cset=S.cset===a.cset?null:a.cset; render(); const i=$('#coach-rpe'); i&&i.focus(); return }
   if(a.delnote){ const n=DATA.notes[a.delnote]; if(!n||!confirm(`¿Borrar esta observación de ${DATA.athletes[n.aid]?.name||'el alumno'}${n.tag?` (“${n.tag}”)`:''}? No se puede deshacer.`)) return;
@@ -1772,7 +1850,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button'); if(!b)
   if(a.nf!==undefined){S.nfilter=a.nf; return render()}
   if(a.review){const n=DATA.notes[a.review]; Store.put('notes',a.review,{...n,reviewed:!n.reviewed}); return render()}
   if(a.reply){S.replyTo=a.reply; S.replyDraft=null; render(); const t=$('#reply-txt'); t&&t.focus(); return}
-  if(a.day){ S.dayMenu=null; S.editSet=null; S.warmI=null; S.aprox=null; S.aproxW=null; S.photoUrl=null; S.photoBlob=null; S.photoImg=null; S.photoCv=null; const L0=dayLog(S.week,+a.day);
+  if(a.day){ if(S.wfull) wsExitFull(); S.wedit=null; S.wobs=null; S.dayMenu=null; S.editSet=null; S.warmI=null; S.aprox=null; S.aproxW=null; S.photoUrl=null; S.photoBlob=null; S.photoImg=null; S.photoCv=null; const L0=dayLog(S.week,+a.day);
     // día ya hecho: va directo al resumen (para repetirlo se mantiene presionado y se reinicia)
     if(L0&&L0.done){ S.day=+a.day; S.toast=''; S.view='resumen'; window.scrollTo(0,0); return render() }
     S.day=+a.day; S.view='sesion'; S.toast=''; S.obsOpen=false; const L=dayLog(S.week,S.day), d=wkObj(S.week).days.find(x=>x.n===S.day);
@@ -1832,6 +1910,21 @@ document.addEventListener('click',e=>{const b=e.target.closest('button'); if(!b)
       // se reemplaza lo anotado y queda con la fecha del reinicio
       if(L) Store.put('logs',id,{aid:S.aid,meso:L.meso||mesoOf(ATH()),w:S.week,d:n,sets:{},done:false,rpeDay:null,startedAt:Date.now(),trainedAt:Date.now(),date:new Date().toISOString().slice(0,10),resetAt:Date.now()});
       S.dayMenu=null; S.draft=null; S.toast=`${dayName(dd)} reiniciado.`; S.toastErr=false; return render() }
+    case 'wedit-cancel': S.wedit=null; return render();
+    case 'wedit-add': { if(!S.wedit) return; const r=S.wedit.rows, l=r[r.length-1]; r.push({kg:l?l.kg:'',reps:l?l.reps:'',rpe:'',eva:''}); return render() }
+    case 'wedit-save': return wsSave();
+    case 'wobs-close': S.wobs=null; return render();
+    case 'wobs-new': if(S.wobs){ S.wobs.form=true; S.wobs.tag=null; S.wobs.txt='' } return render();
+    case 'wobs-cancel': if(S.wobs) S.wobs.form=false; return render();
+    case 'wobs-save': { const O=S.wobs; if(!O) return; const txt=(($('#wobs-txt')||{}).value||O.txt||'').trim(); if(!O.tag&&!txt) return flash('Elige una opción o escribe algo.',true);
+      const dd=wkObj(O.w).days.find(q=>q.n===O.d), x=dd.exercises[O.i], id=`${S.aid}~${Date.now().toString(36)}${rnd()}`;
+      Store.put('notes',id,{aid:S.aid,meso:mesoOf(ATH()),w:O.w,d:O.d,dayLabel:dayName(dd),ex:O.i,exName:x.name,tag:O.tag||'',text:txt,at:Date.now(),reviewed:false,reply:''});
+      O.form=false; O.tag=null; O.txt=''; S.toast='Observación guardada. Tu coach la verá en su panel.'; S.toastErr=false; return render() }
+    case 'wfull': if(S.wfull){ wsExitFull(); return render() } wsEnterFull(); return render();
+    case 'wrot': { if(S.wrot){ S.wrot=false; try{ screen.orientation.unlock() }catch(e){} return render() }
+      // Android: pantalla completa + girar de verdad. iPhone (no deja girar desde la web): se gira la tabla en la pantalla.
+      const p=wsEnterFull(); S.wrot='css'; render();
+      p.then(()=>screen.orientation&&screen.orientation.lock?screen.orientation.lock('landscape'):Promise.reject()).then(()=>{ S.wrot='lock'; render() }).catch(()=>{}); return }
     case 'obs-open': S.obsOpen=true; S.obsTag=null; render(); return;
     case 'obs-cancel': S.obsOpen=false; return render();
     case 'obs-save': { const txt=($('#obs-txt').value||'').trim(); if(!S.obsTag&&!txt) return flash('Elige una opción o escribe algo.',true);
@@ -1895,6 +1988,8 @@ window.addEventListener('hashchange',route);
 function setMeso(aid,k){ const at=JSON.parse(JSON.stringify(DATA.athletes[aid])); at.meso=k; Store.put('athletes',aid,at); if(aid===S.aid) S.week=null; flash(`${at.name.split(' ')[0]} ahora está en ${mesoLabel(k)}.`) }
 document.addEventListener('input',e=>{const t=e.target;
   if(t.id==='reply-txt'){ S.replyDraft=t.value; return }
+  if(t.id==='wobs-txt'&&S.wobs){ S.wobs.txt=t.value; return }
+  if(t.dataset&&t.dataset.wf&&S.wedit){ const [j,f]=t.dataset.wf.split('|'), r=S.wedit.rows[+j]; if(r) r[f]=t.value; if(f==='eva') t.style.setProperty('--c',t.value!==''?evaCol(+t.value):'var(--line)'); return }
   if(t.id==='aprox-kg'){ S.aproxKg={ex:S.ex,v:parseFloat(t.value.replace(',','.'))||null}; return }
   if(t.dataset&&t.dataset.draft&&S.view==='sesion'){ const dr=curDraft(); dr[t.dataset.draft]=t.value; if(t.dataset.draft==='rpe') dr.rpeOk=false }
   if(t.id==='t-rpe'||t.id==='cur-rpe'||t.id==='edit-rpe'||t.id==='coach-rpe'){ const raw=t.value.replace(',','.').trim(), v=parseFloat(raw); t.style.borderColor=raw===''||(v>=1&&v<=10)?'':'var(--red)'; return }
@@ -1932,7 +2027,7 @@ function vAyuda(){ const D=(t,body,open)=>`<details${open?' open':''}><summary>$
   return `<h2 class="h2">Ayuda</h2><div class="muted small">Cómo funciona Powerosso App y cómo sacarle el máximo. Toca cada tema para abrirlo.</div>
   <div class="card help">
   ${D('1. Tu link y la app en el teléfono',`<ul><li>Entras con el link personal que te envió tu coach. No lo compartas: es tu acceso.</li><li>Para tenerla como app: abre tu link en <b>Chrome</b> → menú <b>⋮</b> → <b>Instalar app</b> (o "Agregar a pantalla principal"). Desde ahí abre directo en tu planificación.</li><li>Necesitas internet para que se guarde lo que anotas y lo vea tu coach.</li></ul>`,true)}
-  ${D('2. Elegir semana y día',`<ul><li>Si tocas un día ya hecho, se abre su resumen. Para repetirlo, <b>mantén presionado el día</b> y elige <b>Reiniciar día</b>: se reemplaza lo anotado (te pregunta antes) y queda con la fecha del reinicio.</li><li>Arriba ves el mesociclo y las semanas (S1, S2…). La app abre en tu semana actual; toca otra para cambiar.</li><li><b>Vista semana</b> muestra todos los entrenamientos de la semana en tablas, como en la planilla (peso, series, reps, RPE, descanso, %RM y lo que ya hiciste). <b>Entrenar</b> vuelve a la lista de días para entrenar.</li><li>En <b>Entrenar</b> eliges el día. Cada día muestra si está <b>Pendiente</b>, <b>En curso</b> o <b>Hecho</b>.</li><li>Si abres un día que ya terminaste, la app pregunta si quieres <b>repetirlo</b>. Si dices que sí, se borra lo anotado antes y queda con la fecha de hoy (sirve si hiciste una prueba). Si dices que no, ves su resumen.</li></ul>`)}
+  ${D('2. Elegir semana y día',`<ul><li>Si tocas un día ya hecho, se abre su resumen. Para repetirlo, <b>mantén presionado el día</b> y elige <b>Reiniciar día</b>: se reemplaza lo anotado (te pregunta antes) y queda con la fecha del reinicio.</li><li>Arriba ves el mesociclo y las semanas (S1, S2…). La app abre en tu semana actual; toca otra para cambiar.</li><li><b>Vista semana</b> muestra todos los entrenamientos de la semana en tablas, como en la planilla (peso, series, reps, RPE, descanso, %RM y lo que ya hiciste). <b>Entrenar</b> vuelve a la lista de días para entrenar.</li><li>En <b>Vista semana</b> también puedes anotar todo sin pasar por Entrenar: toca la columna <b>Real</b> (o <b>EVA</b>) de un ejercicio para anotar o corregir los kg, reps, RPE y EVA de cada serie, agregar o quitar series. Toca <b>Obs.</b> para ver las observaciones del ejercicio (con la respuesta de tu coach) o dejar una nueva. Lo que guardes aquí reemplaza lo anotado en Entrenar y es lo que usan tus dashboards. Con <b>✓ Marcar hecho</b> el día queda terminado.</li><li><b>⛶ Pantalla completa</b> deja solo las tablas en la pantalla y <b>⟳ Ver en horizontal</b> las gira para ver más columnas.</li><li>En <b>Entrenar</b> eliges el día. Cada día muestra si está <b>Pendiente</b>, <b>En curso</b> o <b>Hecho</b>.</li><li>Si abres un día que ya terminaste, la app pregunta si quieres <b>repetirlo</b>. Si dices que sí, se borra lo anotado antes y queda con la fecha de hoy (sirve si hiciste una prueba). Si dices que no, ves su resumen.</li></ul>`)}
   ${D('Calentamiento y aproximaciones',`<ul><li>Al abrir un día aparece el <b>Calentamiento recomendado</b>: 4 ejercicios de movilidad (piernas y lumbar en días de pierna; brazos y tronco en días de torso) con 1 min de descanso entre cada uno. Puedes <b>Iniciar</b> o <b>Saltar</b>.</li><li>Antes de squat, press banca y peso muerto aparecen las <b>Aproximaciones</b>: escribe tu peso de trabajo y la app te guía serie por serie (barra vacía, 40%, 60%, 75% y 90%) con su descanso. Los pesos se redondean a 2,5 kg.</li><li>En <b>Entrenar</b> puedes activar o desactivar el calentamiento y las aproximaciones. Tu coach también puede cambiarlo.</li></ul>`)}
   ${D('3. Durante el entrenamiento: kg y reps',`<ul><li>Cada ejercicio muestra el peso, las series, las reps, el RPE y el descanso planificados.</li><li>Los cuadros de <b>kg</b> y <b>reps</b> son editables: vienen con lo planificado (o con tu serie anterior). Si levantaste otro peso o hiciste otras reps, <b>cámbialos antes de apretar "Serie hecha"</b>. Queda registrado exactamente lo que escribiste.</li><li>En series AMRAP o al fallo, escribe cuántas reps hiciste.</li><li>Arriba ves las series que ya hiciste (S1, S2…) con su peso, reps y RPE.</li></ul>`)}
   ${D('4. Serie hecha y descanso',`<ul><li>Al apretar <b>Serie hecha</b> se guarda la serie y parte el descanso.</li><li>El círculo muestra el tiempo que queda y el <b>mínimo recomendado</b>; cuando lo cumples puedes seguir si te sientes listo.</li><li><b>−15 s</b> y <b>+30 s</b> ajustan el tiempo. <b>Saltar</b> cierra el descanso.</li><li>Al terminar el descanso suena, vibra y te llega una <b>notificación</b>, aunque estés fuera de la app; si tienes reloj conectado, vibra también. Actívalo en <b>Tema → Aviso al terminar el descanso</b>.</li><li>Cuando completas todas las series de un ejercicio, la app pasa sola al siguiente.</li></ul>`)}
